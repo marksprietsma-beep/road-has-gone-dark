@@ -1,0 +1,78 @@
+extends SceneTree
+## Exercise permanent advancement, round trips, resource budgets and real effects.
+var source: RulesRegistry
+var kernel: RulesCharacter
+var effects: RulesEffects
+var failures := 0
+var executed := 0
+var completed := 0
+
+func _initialize() -> void:
+ call_deferred("run")
+
+func verify(ok: bool, label: String, result: Dictionary = {}) -> bool:
+ if not ok:
+  failures+=1
+  printerr(label," ",JSON.stringify(result.get("errors",[])).left(700))
+ return ok
+
+func run() -> void:
+ source=RulesRecords.new_character_registry()
+ if not verify(source.ready(),"v36 failed to load",{"errors":source.errors}):
+  quit(1)
+  return
+ kernel=RulesCharacter.new(source)
+ effects=RulesEffects.new(source)
+ verify(source.rules_ref().pack_id=="trhgd-character-v36","wrong default")
+ verify(kernel.starting_classes().size()==32,"roster changed")
+ for cls in kernel.starting_classes():
+  var groups: Array=RulesCareer.groups(source,cls,5).filter(func(g: Dictionary):return g.id=="path-"+cls)
+  if not verify(groups.size()==1 and groups[0].options.size()==3,cls):continue
+  for option in groups[0].options:
+   exercise(cls,option)
+  print("CLASS_PATHS ",cls," ",completed," routes ",executed," actions ",failures," failures")
+ verify(completed==96 and executed==288,"incomplete coverage")
+ print("CLASS_PATHS_RESULT ",completed," ",executed," ",failures)
+ quit(0 if failures==0 else 1)
+
+func exercise(cls: String, option: Dictionary) -> void:
+ var pool: String="path-"+cls
+ var label: String=cls+" "+option.id
+ var data: Dictionary=source.definition("classes",cls)
+ var attrs := {}
+ var order: Array=data.get("attribute_priority",[]).duplicate()
+ for key in RulesExpressions.ATTRIBUTES:
+  if not order.has(key):order.append(key)
+ for i in 6:attrs[order[i]]=source.rule("standard_array")[i]
+ var record: Dictionary=kernel.create("path-actor",attrs,"heritage-human")
+ var moves: Array=source.definition("features",option.features[0]).abilities
+ for n in range(1,16):
+  var proposal: Dictionary=kernel.suggested_choice(record,cls)
+  if not verify(proposal.ok,label+" suggest "+str(n),proposal):return
+  if n==5:
+   proposal.choice.specialisations[pool]="invalid-path"
+   if not verify(not kernel.preview_advancement(record,proposal.choice).ok,label+" accepts forged path"):return
+   proposal.choice.specialisations[pool]=option.id
+  var result: Dictionary=kernel.apply_advancement(record,proposal.choice,record.revision)
+  if not verify(result.ok,label+" level "+str(n),result):return
+  record=result.candidate
+  var unlocked: Array=result.snapshot.abilities.filter(func(id: String):return id.begins_with("path-"))
+  if not verify(unlocked.size()==int(n/5),label+" unlocks "+str(n)):return
+  if n%5!=0:continue
+  record=RulesJson.normalize(JSON.parse_string(JSON.stringify(record)))
+  var replay: Dictionary=kernel.derive_character(record)
+  if not verify(replay.ok and replay.snapshot.snapshot_hash==result.snapshot.snapshot_hash,label+" replay",replay):return
+  var aid: String=moves[int(n/5)-1]
+  if not verify(unlocked.has(aid) and int(replay.snapshot.resource_capacities[pool])==1+int(n/5),label+" grant "+aid):return
+  var ability: Dictionary=source.definition("abilities",aid)
+  var target: Dictionary=record.duplicate(true)
+  if ability.targeting.kind!="self":target.character_id="path-target";target.runtime.hp=1
+  var budget := {"main":1,"move":1,"reaction":1}
+  var rng: Dictionary=RulesRng.initial("path-proof")
+  var attempt: Dictionary=effects.use_ability(record,target,aid,budget,rng)
+  if not verify(attempt.ok,label+" "+aid,attempt):return
+  if not verify(attempt.actor.runtime.resources[pool]==record.runtime.resources[pool]-ability.cost.resources[pool],label+" cost"):return
+  if not verify(attempt.target.runtime!=target.runtime,label+" no effect "+aid):return
+  if not verify(not effects.validate_ability_cost(aid,record.runtime,attempt.budget).ok,label+" free repeat"):return
+  executed+=1
+ completed+=1

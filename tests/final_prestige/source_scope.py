@@ -24,19 +24,27 @@ def expected_exporter():
  text=original('tools/release/export-game.mjs').decode();needle="'res://tests/dragon_warshaper/review.tscn'].includes(qaScene)";assert text.count(needle)==1
  return text.replace(needle,"'res://tests/dragon_warshaper/review.tscn','res://tests/final_prestige/review.tscn'].includes(qaScene)")
 
+def paths_recipe():return module_at('tools/character-content/build-class-paths.py','class_paths_recipe')
+
 def verify_manifest():
- old=json.loads(original('data/rules/packs.json'));current=json.loads((ROOT/'data/rules/packs.json').read_text(encoding='utf-8'));assert len(old['packs'])==34 and len(current['packs'])==35 and current['packs'][:34]==old['packs']
+ old=json.loads(original('data/rules/packs.json'));current=json.loads((ROOT/'data/rules/packs.json').read_text(encoding='utf-8'));assert len(old['packs'])==34 and len(current['packs'])==36 and current['packs'][:34]==old['packs']
  for row in old['packs']:
   path=row['path'].removeprefix('res://');assert (ROOT/path).read_bytes()==original(path),path
  pack=json.loads((ROOT/'data/rules/trhgd-character-v35.json').read_text(encoding='utf-8'));assert pack==recipe().content(),'Exact bounded recipe differs'
- pin=current['packs'][-1]['rules_ref'];assert pin['pack_id']==pack['pack_id']=='trhgd-character-v35'
+ pin=current['packs'][34]['rules_ref'];assert pin['pack_id']==pack['pack_id']=='trhgd-character-v35'
  assert hashlib.sha256(json.dumps(pack,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()==pin['content_hash']
+ extension=paths_recipe().content()
+ assert (ROOT/'data/rules/trhgd-character-v35.json').read_bytes()==subprocess.check_output(['git','show','bff24db6736da70dc6b192523db58a5a16fee99d:data/rules/trhgd-character-v35.json'],cwd=ROOT)
+ assert current['packs'][35]['path']=='res://data/rules/trhgd-character-v36.json'
+ assert json.loads((ROOT/'data/rules/trhgd-character-v36.json').read_text(encoding='utf-8'))==extension
+ extra=current['packs'][35]['rules_ref']
+ assert extra==dict({k:extension[k]for k in ['pack_id','schema_version','rules_version','engine_schema']},content_hash=paths_recipe().digest(extension))
  return current
 
 def verify_readiness():
  path='docs/implementation/game129/READINESS.json';native=ROOT/'docs/implementation/game123-final-prestige/evidence/native-proof.json'
  if not native.exists():assert (ROOT/path).read_bytes()==original(path),'No promotion before full matching-source native acceptance';return
- module=module_at('tools/character-content/readiness_final_prestige.py','final_prestige_readiness');pack=json.loads((ROOT/'data/rules/trhgd-character-v35.json').read_text(encoding='utf-8'));pin=json.loads((ROOT/'data/rules/packs.json').read_text(encoding='utf-8'))['packs'][-1]['rules_ref']
+ module=module_at('tools/character-content/readiness_final_prestige.py','final_prestige_readiness');pack=json.loads((ROOT/'data/rules/trhgd-character-v35.json').read_text(encoding='utf-8'));pin=json.loads((ROOT/'data/rules/packs.json').read_text(encoding='utf-8'))['packs'][34]['rules_ref']
  expected=module.expected_report(ROOT,pack,pin,json.loads(native.read_text(encoding='utf-8')));assert json.loads((ROOT/path).read_text(encoding='utf-8'))==expected,'Only exact three-career promotion is allowed'
 
 def script_inventory(root,expected):
@@ -58,7 +66,7 @@ def verify_production():
  scripts=subprocess.check_output(['git','ls-tree','-r','--name-only',BASE,'scripts'],cwd=ROOT,text=True).splitlines()
  assert set(scripts)==set(subprocess.check_output(['git','ls-files','--','scripts'],cwd=ROOT,text=True).splitlines()),'Tracked production inventory changed'
  script_inventory(ROOT,scripts)
- for path in scripts:assert (ROOT/path).read_text(encoding='utf-8')==m.enable_versions(original(path).decode('utf-8')),path
+ for path in scripts:assert (ROOT/path).read_text(encoding='utf-8')==paths_recipe().enable_versions(m.enable_versions(original(path).decode('utf-8'))),path
  for path in subprocess.check_output(['git','ls-tree','-r','--name-only',BASE,'data'],cwd=ROOT,text=True).splitlines():
   if path!='data/rules/packs.json':assert (ROOT/path).read_bytes()==original(path),path
  for path in FUNCTION_GUARDS+CLI_GUARDS:assert (ROOT/path).read_text(encoding='utf-8')==expected_bootstrap(path),'Historical assertion body changed: '+path
@@ -68,7 +76,7 @@ def verify_production():
  assert (ROOT/'tools/release/export-game.mjs').read_text(encoding='utf-8')==expected_exporter()
  for path in ['scripts/combat/tactical_combat.gd','scripts/combat/combat_entities.gd','scripts/rules/rules_rng.gd','scripts/game_world/game_playthrough_store.gd']:assert (ROOT/path).read_bytes()==original(path),path
  verify_readiness()
- return dict(baseline=BASE,historical_pack_bytes_and_pins=34,rules_ref=manifest['packs'][-1]['rules_ref'],roster_unchanged=True,authority_unchanged=True,shared_spell_identities_added=0,channel_delivery_references_added=19,class_counters_added=2,scope='Exact v35 version support and bounded career data, plus new35-only original-spell suggestions; existing remaining-token self controls retained; previous47 accepted records retained.')
+ return dict(baseline=BASE,historical_pack_bytes_and_pins=35,rules_ref=manifest['packs'][35]['rules_ref'],roster_unchanged=True,authority_unchanged=True,shared_spell_identities_added=0,channel_delivery_references_added=19,class_counters_added=2,scope='Exact v35 plus v36 training paths, version support and bounded career data, plus new35-only original-spell suggestions; existing remaining-token self controls retained; previous47 accepted records retained.')
 
 def verify_all():
  receipt=verify_production()

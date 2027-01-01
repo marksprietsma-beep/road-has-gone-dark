@@ -1,0 +1,45 @@
+name: Class path progression
+on:
+  push:
+    branches: [feature/game-171-class-paths]
+  pull_request:
+    branches: [main]
+    paths: ['tests/class_paths/**', 'data/rules/trhgd-character-v36.json', 'tools/character-content/build-class-paths.py']
+permissions:
+  contents: read
+jobs:
+  paths:
+    runs-on: windows-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Frozen helper dependencies
+        run: npm ci --ignore-scripts --prefix vendor/azgaar
+      - name: Verified Windows engine and bundled helper
+        run: python tests/world_library/prepare-ci.py
+      - name: Exclude Node examples
+        run: python -c "from pathlib import Path; Path('vendor/azgaar/node_modules/.gdignore').touch()"
+      - name: Exact accepted baseline, unchanged production and historical content
+        run: |
+          python tools/character-content/validate.py
+          python tools/character-content/build-class-paths.py --check
+      - name: Checked Godot import
+        shell: pwsh
+        run: |
+          & $env:GODOT_BIN --headless --editor --path . --import 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/final-prestige-import.log"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "import os;from pathlib import Path;s=Path(os.environ['RUNNER_TEMP'],'final-prestige-import.log').read_text(encoding='utf-8-sig');assert 'SCRIPT ERROR:'not in s and 'Parse Error:'not in s"
+      - name: Replay 96 paths and resolve 288 techniques
+        shell: pwsh
+        run: |
+          & $env:GODOT_BIN --headless --path . --script res://tests/class_paths/verify.gd 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/paths.log"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "import os;from pathlib import Path;s=Path(os.environ['RUNNER_TEMP'],'paths.log').read_text(encoding='utf-8-sig');assert 'CLASS_PATHS_RESULT 96 288 0' in s and 'SCRIPT ERROR:' not in s and 'Parse Error:' not in s"
