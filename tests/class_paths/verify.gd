@@ -74,5 +74,34 @@ func exercise(cls: String, option: Dictionary) -> void:
   if not verify(attempt.actor.runtime.resources[pool]==record.runtime.resources[pool]-ability.cost.resources[pool],label+" cost"):return
   if not verify(attempt.target.runtime!=target.runtime,label+" no effect "+aid):return
   if not verify(not effects.validate_ability_cost(aid,record.runtime,attempt.budget).ok,label+" free repeat"):return
+  var empty: Dictionary=record.runtime.duplicate(true)
+  empty.resources[pool]=0
+  if not verify(not effects.validate_ability_cost(aid,empty,budget).ok,label+" empty pool"):return
+  var rested: Dictionary=effects.refresh_resources(empty,replay.snapshot.resource_capacities,"eligible_rest")
+  if not verify(rested.ok and rested.runtime.resources[pool]==1+int(n/5),label+" rest",rested):return
+  if not battlefield(record,aid,ability,pool):return
   executed+=1
  completed+=1
+
+# Small controlled board, real targeting, action dispatcher, aura layer and turn budget.
+func battlefield(record: Dictionary, aid: String, ability: Dictionary, pool: String) -> bool:
+ var engine:=TacticalAuras.new(record)
+ var units := {}
+ var positions := {"path-actor":[1,1],"friend":[1,2],"foe":[2,1]}
+ for id in positions:
+  var actor: Dictionary=record.duplicate(true)
+  actor.character_id=id
+  if id=="friend":actor.runtime.hp=1
+  units[id]=engine.unit(id,id,"enemy" if id=="foe" else "party",positions[id],actor,"unarmed")
+ var turn := {"version":1,"order":["path-actor","friend","foe"],"cursor":0,"round":1,"status":"active","revision":0,"board":{"width":6,"height":6,"blocked":[]},"units":units,"rng":RulesRng.initial("path-turn"),"budget":{"main":1,"move":1},"log":[],"commands":[]}
+ var aim: String={"self":"path-actor","ally":"friend","creature":"foe"}[ability.targeting.kind]
+ var invalid: String="friend" if aim=="foe" else "foe"
+ var intent := {"kind":aid,"actor_id":"path-actor","target_id":invalid,"revision":0}
+ if not verify(not engine.command(turn,intent).ok,aid+" illegal target"):return false
+ intent.target_id=aim
+ var result: Dictionary=engine.command(turn,intent)
+ if not verify(result.ok,aid+" tactical command "+str(result.get("error",""))):return false
+ var after: Dictionary=result.battle
+ if not verify(after.units["path-actor"].record.runtime.resources[pool]==record.runtime.resources[pool]-ability.cost.resources[pool],aid+" tactical cost"):return false
+ if not verify(after.budget.main==1-ability.cost.main and after.budget.move==1-ability.cost.move,aid+" tactical budget"):return false
+ return verify(after.units[aim].record.runtime!=units[aim].record.runtime,aid+" unchanged target")

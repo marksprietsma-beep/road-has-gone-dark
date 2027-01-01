@@ -188,7 +188,6 @@ def content():
         p['resources'].append(dict(id=pool,name=cls['name']+' training',capacity=capacity,refresh='eligible_rest',provenance=PROV))
         group=dict(id=pool,name=cls['name']+' path',at=5,options=[])
         cls['career_choices'].append(group)
-        cls['career_choices'].sort(key=lambda x:x['at'])
         for school in school_ids:
             sid=ident(school)
             fid=pool+'-'+sid
