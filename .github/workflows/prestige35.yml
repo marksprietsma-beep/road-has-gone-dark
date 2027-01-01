@@ -1,0 +1,28 @@
+name: Prestige 3.5 advancement
+on:
+  pull_request:
+    paths: ['tools/prestige35/**', '.github/workflows/prestige35.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  advancement:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/prestige35
+      - name: Isolated Windows Godot check
+        shell: pwsh
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP 'rules'
+          New-Item -Type Directory -Path "$work/tools" -Force | Out-Null
+          Copy-Item -Recurse tools/prestige35 "$work/tools/"
+          Set-Content -Path "$work/project.godot" -Value "config_version=5"
+          $zip = "$env:RUNNER_TEMP/godot.zip"
+          Invoke-WebRequest https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/Godot_v4.6.3-stable_win64.exe.zip -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne 'e39986a178d585ce7ac198fb8de6ea436366dc0cc00e594810c2e3e104c04b90') { throw 'Engine checksum mismatch' }
+          Expand-Archive $zip "$env:RUNNER_TEMP/godot"
+          & "$env:RUNNER_TEMP/godot/Godot_v4.6.3-stable_win64_console.exe" --headless --path $work --script res://tools/prestige35/check.gd 2>&1 | Tee-Object -Variable output
+          if ($LASTEXITCODE -ne 0 -or "$output" -match 'SCRIPT ERROR|Parse Error' -or "$output" -notmatch 'PRESTIGE35 [1-9][0-9]+ checks, 0 failures') { throw 'Advancement proof failed' }
