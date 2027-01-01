@@ -18,7 +18,7 @@ for phase,folder,version,single,filename in phases:
  for cold in ([False]if single else[False,True]):
   label=phase+('-cold'if cold else'');active=dict(env,FINAL_PRESTIGE_PHASE=phase)
   for key in restart_keys:active[key]='1'if cold else'0'
-  graphic=phase in ['input','capture','sentinel-probe','sentinel-campaign']
+  graphic=phase.endswith('-input') or phase in ['input','capture','sentinel-probe','sentinel-campaign']
   out=checked_process([str(dist/'road-has-gone-dark-qa.exe')]+([]if graphic else['--headless'])+['--audio-driver','Dummy'],cwd=dist,env=active,log=base/(label+'.log'),timeout=7200 if phase=='journey'else 1800)
   timings.append(dict(phase=label,**out));(base/'timings.json').write_text(json.dumps(timings,indent=2)+'\n',encoding='utf-8');print(timings[-1],flush=True)
   assert not out['exit_code']and not out['errors']and not out['timeout'],(base/(label+'.log')).read_text(encoding='utf-8')[-22000:]
