@@ -35,6 +35,17 @@ func run() -> void:
  print("CLASS_PATHS_RESULT ",completed," ",executed," ",failures)
  quit(0 if failures==0 else 1)
 
+# Build a different person through legal advancement. Renaming a clone of a
+# Druid or Ranger would leave the companion bound to the original owner.
+func participant(id: String) -> Dictionary:
+ var attrs := {"STR":15,"DEX":14,"CON":13,"INT":12,"WIS":10,"CHA":8}
+ var blank: Dictionary=kernel.create(id,attrs,"heritage-human")
+ var choice: Dictionary=kernel.suggested_choice(blank,"fighter")
+ var step: Dictionary=kernel.apply_advancement(blank,choice.choice,0)
+ var person: Dictionary=step.candidate
+ if id=="friend":person.runtime.hp=1
+ return person
+
 func exercise(cls: String, option: Dictionary) -> void:
  var pool: String="path-"+cls
  var label: String=cls+" "+option.id
@@ -66,7 +77,7 @@ func exercise(cls: String, option: Dictionary) -> void:
   if not verify(unlocked.has(aid) and int(replay.snapshot.resource_capacities[pool])==1+int(n/5),label+" grant "+aid):return
   var ability: Dictionary=source.definition("abilities",aid)
   var target: Dictionary=record.duplicate(true)
-  if ability.targeting.kind!="self":target.character_id="path-target";target.runtime.hp=1
+  if ability.targeting.kind!="self":target=participant("friend" if ability.targeting.kind=="ally" else "foe")
   var budget := {"main":1,"move":1,"reaction":1}
   var rng: Dictionary=RulesRng.initial("path-proof")
   var attempt: Dictionary=effects.use_ability(record,target,aid,budget,rng)
@@ -89,9 +100,7 @@ func battlefield(record: Dictionary, aid: String, ability: Dictionary, pool: Str
  var units := {}
  var positions := {"path-actor":[1,1],"friend":[1,2],"foe":[2,1]}
  for id in positions:
-  var actor: Dictionary=record.duplicate(true)
-  actor.character_id=id
-  if id=="friend":actor.runtime.hp=1
+  var actor: Dictionary=record.duplicate(true) if id=="path-actor" else participant(id)
   units[id]=engine.unit(id,id,"enemy" if id=="foe" else "party",positions[id],actor,"unarmed")
  var turn := {"version":1,"order":["path-actor","friend","foe"],"cursor":0,"round":1,"status":"active","revision":0,"board":{"width":6,"height":6,"blocked":[]},"units":units,"rng":RulesRng.initial("path-turn"),"budget":{"main":1,"move":1},"log":[],"commands":[]}
  var aim: String={"self":"path-actor","ally":"friend","creature":"foe"}[ability.targeting.kind]
