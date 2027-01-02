@@ -9,13 +9,11 @@ def expected_exporter():
  text=original('tools/release/export-game.mjs').decode();old="'res://tests/sentinel_turn/review.tscn'].includes(qaScene)";assert text.count(old)==1
  return text.replace(old,"'res://tests/sentinel_turn/review.tscn','res://tests/dragon_warshaper/review.tscn'].includes(qaScene)")
 def verify_readiness():
- path='docs/implementation/game129/READINESS.json'
- if (ROOT/path).read_bytes()==original(path):return
- native=ROOT/'docs/implementation/game123-dragon-warshaper/evidence/native-proof.json';assert native.exists(),'No promotion without committed matching-source native receipt'
- spec=importlib.util.spec_from_file_location('dragon_readiness',ROOT/'tools/character-content/readiness_dragon_warshaper.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
- pack=json.loads((ROOT/'data/rules/trhgd-character-v34.json').read_text(encoding='utf-8'));pin=json.loads((ROOT/'data/rules/packs.json').read_text(encoding='utf-8'))['packs'][33]['rules_ref']
- expected=module.expected_report(ROOT,pack,pin,json.loads(native.read_text(encoding='utf-8')))
- assert json.loads((ROOT/path).read_text(encoding='utf-8'))==expected,'Only exact evidence-gated pair promotion is allowed'
+ # v34 Windows evidence is historical. Keep both report and receipt at
+ # their reviewed bytes. Neither is evidence for the new campaign.
+ for path in ['docs/implementation/game129/READINESS.json','docs/implementation/game123-dragon-warshaper/evidence/native-proof.json','tools/character-content/readiness_dragon_warshaper.py']:
+  released=subprocess.check_output(['git','show','38247341cb2a1c21c4dd6982cc0b64920093e2bf:'+path],cwd=ROOT)
+  assert (ROOT/path).read_bytes()==released,path
 
 def verify_manifest():
  manifest=json.loads((ROOT/'data/rules/packs.json').read_text(encoding='utf-8'));old=json.loads(original('data/rules/packs.json'))

@@ -15,7 +15,6 @@ jobs:
           fetch-depth: 0
       - name: Validate manifest
         run: python tools/character-content/validate.py
-      - run: python tests/dragon_warshaper/check-source.py
       - name: Godot 4.6.3 Windows advancement
         shell: pwsh
         run: |
@@ -32,3 +31,4 @@ jobs:
           }
           & $engine --headless --path . --script res://tests/published_prestige/check.gd 2>&1 | Tee-Object -Variable output
           if ($LASTEXITCODE -ne 0 -or "$output" -match 'SCRIPT ERROR|Parse Error' -or "$output" -notmatch 'PUBLISHED_PRESTIGE [1-9][0-9]+ checks, 0 failures') { throw 'Advancement proof failed' }
+      - run: python tests/dragon_warshaper/check-source.py
