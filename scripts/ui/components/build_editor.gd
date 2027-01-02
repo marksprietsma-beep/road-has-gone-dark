@@ -283,7 +283,10 @@ Features: %s"%[cls.get("name",class_id),int(cls.get("hp_per_level",0)),int(cls.g
  if options.ok:
   budget.text="%d points remaining / %d this level."%[options.skill_points_remaining,options.skill_points]
   if source.rules_ref().pack_id=="trhgd-character-v37":
-   budget.text+=" Geography costs %d point(s) per rank."%(1 if cls.class_skills.has("geography") else 2)
+   var extra_cost: Array[String]=[]
+   for skill_id in ["geography","listen","spot","survival"]:
+    if not cls.class_skills.has(skill_id):extra_cost.append(skill_id.capitalize())
+   if not extra_cost.is_empty():budget.text+=" Two points per rank for "+", ".join(extra_cost)+"."
   else:budget.text+=" Ranks cannot exceed total level."
   for id in skill_pickers:
    skill_pickers[id].max_value=options.skill_rank_room[id];skill_pickers[id].set_value_no_signal(float(allocation.get(id,0)))

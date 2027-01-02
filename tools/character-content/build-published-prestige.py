@@ -127,6 +127,7 @@ def content():
         grant(key,name,benefit)
         stalker['features'].append(dict(at=n,id=key))
     p['classes'].append(stalker)
+    if 'survival' not in classes['scout']['class_skills']:classes['scout']['class_skills'].append('survival')
     for cid in ['scout','ranger','rogue','bard','monk','barbarian','druid']:
         for skill in ['listen','spot']:
             if cid=='bard' and skill=='spot':continue

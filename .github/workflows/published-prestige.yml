@@ -15,6 +15,7 @@ jobs:
           fetch-depth: 0
       - name: Validate manifest
         run: python tools/character-content/validate.py
+      - run: python tests/dragon_warshaper/check-source.py
       - name: Godot 4.6.3 Windows advancement
         shell: pwsh
         run: |
