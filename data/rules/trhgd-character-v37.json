@@ -270,7 +270,9 @@
       "class_skills": [
         "athletics",
         "survival",
-        "perception"
+        "perception",
+        "listen",
+        "spot"
       ],
       "proficiencies": [
         "simple",
@@ -566,7 +568,8 @@
         "perception",
         "spellcraft",
         "acrobatics",
-        "geography"
+        "geography",
+        "listen"
       ],
       "proficiencies": [
         "simple",
@@ -1243,7 +1246,9 @@
         "survival",
         "perception",
         "insight",
-        "animal-handling"
+        "animal-handling",
+        "listen",
+        "spot"
       ],
       "proficiencies": [
         "simple",
@@ -1846,7 +1851,9 @@
         "stealth",
         "perception",
         "insight",
-        "acrobatics"
+        "acrobatics",
+        "listen",
+        "spot"
       ],
       "proficiencies": [
         "simple"
@@ -2359,7 +2366,9 @@
         "stealth",
         "athletics",
         "animal-handling",
-        "geography"
+        "geography",
+        "listen",
+        "spot"
       ],
       "proficiencies": [
         "simple",
@@ -2733,7 +2742,9 @@
         "craft",
         "athletics",
         "insight",
-        "acrobatics"
+        "acrobatics",
+        "listen",
+        "spot"
       ],
       "proficiencies": [
         "simple",
@@ -3654,7 +3665,7 @@
       "casting_tradition": "",
       "features": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -18546,7 +18557,9 @@
         "stealth",
         "perception",
         "athletics",
-        "geography"
+        "geography",
+        "listen",
+        "spot"
       ],
       "proficiencies": [
         "simple",
@@ -74892,7 +74905,7 @@
       "casting_tradition": "",
       "features": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -76264,6 +76277,181 @@
           ]
         }
       ],
+      "class_kind": "prestige"
+    },
+    {
+      "id": "highland-stalker",
+      "name": "Highland Stalker",
+      "max_level": 10,
+      "requirements": {
+        "op": "all",
+        "args": [
+          {
+            "op": "bab",
+            "min": 5
+          },
+          {
+            "op": "feat",
+            "id": "track"
+          },
+          {
+            "op": "skill",
+            "id": "listen",
+            "min": 8
+          },
+          {
+            "op": "skill",
+            "id": "spot",
+            "min": 8
+          },
+          {
+            "op": "skill",
+            "id": "survival",
+            "min": 8
+          },
+          {
+            "op": "any",
+            "args": [
+              {
+                "op": "feature",
+                "id": "scout-skirmish"
+              },
+              {
+                "op": "feature",
+                "id": "rogue-sneak"
+              }
+            ]
+          }
+        ]
+      },
+      "hp_per_level": 4,
+      "skill_points": 4,
+      "bab": {
+        "op": "class_level",
+        "id": "highland-stalker"
+      },
+      "saves": {
+        "fortitude": {
+          "op": "sum",
+          "args": [
+            {
+              "op": "const",
+              "value": 2
+            },
+            {
+              "op": "floor_divide",
+              "args": [
+                {
+                  "op": "class_level",
+                  "id": "highland-stalker"
+                },
+                {
+                  "op": "const",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        "will": {
+          "op": "floor_divide",
+          "args": [
+            {
+              "op": "class_level",
+              "id": "highland-stalker"
+            },
+            {
+              "op": "const",
+              "value": 3
+            }
+          ]
+        },
+        "reflex": {
+          "op": "floor_divide",
+          "args": [
+            {
+              "op": "class_level",
+              "id": "highland-stalker"
+            },
+            {
+              "op": "const",
+              "value": 3
+            }
+          ]
+        }
+      },
+      "casting": {
+        "op": "const",
+        "value": 0
+      },
+      "casting_tradition": "",
+      "features": [
+        {
+          "at": 1,
+          "id": "highland-stalker-1"
+        },
+        {
+          "at": 2,
+          "id": "highland-stalker-2"
+        },
+        {
+          "at": 3,
+          "id": "highland-stalker-3"
+        },
+        {
+          "at": 4,
+          "id": "highland-stalker-4"
+        },
+        {
+          "at": 5,
+          "id": "highland-stalker-5"
+        },
+        {
+          "at": 6,
+          "id": "highland-stalker-6"
+        },
+        {
+          "at": 7,
+          "id": "highland-stalker-7"
+        },
+        {
+          "at": 8,
+          "id": "highland-stalker-8"
+        },
+        {
+          "at": 10,
+          "id": "highland-stalker-10"
+        }
+      ],
+      "provenance": {
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
+        "license": "Original project code. See source references in tools/prestige35/README.md.",
+        "revision": "game171-37"
+      },
+      "description": "Requires Track, BAB +5, eight ranks each in Listen, Spot and Survival, and Skirmish or Sneak Attack. Move ten feet before attacking to gain Skirmish. Light or no armour only.",
+      "bonus_feat_levels": [],
+      "hit_die": 8,
+      "class_skills": [
+        "balance",
+        "climb",
+        "craft",
+        "hide",
+        "jump",
+        "geography",
+        "nature",
+        "listen",
+        "move-silently",
+        "search",
+        "spot",
+        "survival"
+      ],
+      "proficiencies": [
+        "light"
+      ],
+      "spell_mode": "",
+      "casting_attribute": "",
+      "recommended_equipment": [],
+      "career_choices": [],
       "class_kind": "prestige"
     }
   ],
@@ -97315,7 +97503,7 @@
       "grants": [],
       "hooks": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -97333,7 +97521,7 @@
       "grants": [],
       "hooks": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -97351,7 +97539,7 @@
       "grants": [],
       "hooks": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -97369,7 +97557,7 @@
       "grants": [],
       "hooks": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -97387,7 +97575,7 @@
       "grants": [],
       "hooks": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -97405,7 +97593,7 @@
       "grants": [],
       "hooks": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -97425,7 +97613,7 @@
       "grants": [],
       "hooks": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -97443,7 +97631,7 @@
       "grants": [],
       "hooks": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -97466,7 +97654,7 @@
       "grants": [],
       "hooks": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -97491,12 +97679,182 @@
       "grants": [],
       "hooks": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
       "unique_selection": true,
       "description": "Tremorsense 30 ft."
+    },
+    {
+      "id": "track-sign",
+      "name": "Track",
+      "description": "Use Survival to follow tracks. The party trail system is pending.",
+      "grants": [],
+      "abilities": [],
+      "resources": [],
+      "tags": [],
+      "senses": [],
+      "hooks": [],
+      "modifiers": [],
+      "provenance": {
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
+        "license": "Original project code. See source references in tools/prestige35/README.md.",
+        "revision": "game171-37"
+      }
+    },
+    {
+      "id": "highland-stalker-1",
+      "name": "Mountain Stride",
+      "description": "Normal speed across scree, rubble, slopes and stairs. Requires elevations.",
+      "grants": [],
+      "abilities": [],
+      "resources": [],
+      "tags": [],
+      "senses": [],
+      "hooks": [],
+      "modifiers": [],
+      "provenance": {
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
+        "license": "Original project code. See source references in tools/prestige35/README.md.",
+        "revision": "game171-37"
+      }
+    },
+    {
+      "id": "highland-stalker-2",
+      "name": "Skirmish +1d6",
+      "description": "After moving ten feet, add a die on eligible own-turn hits within 30 ft.",
+      "grants": [],
+      "abilities": [],
+      "resources": [],
+      "tags": [],
+      "senses": [],
+      "hooks": [],
+      "modifiers": [],
+      "provenance": {
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
+        "license": "Original project code. See source references in tools/prestige35/README.md.",
+        "revision": "game171-37"
+      }
+    },
+    {
+      "id": "highland-stalker-3",
+      "name": "Swift Tracker",
+      "description": "Follow tracks at normal speed. Requires the trail system.",
+      "grants": [],
+      "abilities": [],
+      "resources": [],
+      "tags": [],
+      "senses": [],
+      "hooks": [],
+      "modifiers": [],
+      "provenance": {
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
+        "license": "Original project code. See source references in tools/prestige35/README.md.",
+        "revision": "game171-37"
+      }
+    },
+    {
+      "id": "highland-stalker-4",
+      "name": "Skirmish +1 AC",
+      "description": "Moving ten feet grants a competence bonus to defence until next activation.",
+      "grants": [],
+      "abilities": [],
+      "resources": [],
+      "tags": [],
+      "senses": [],
+      "hooks": [],
+      "modifiers": [],
+      "provenance": {
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
+        "license": "Original project code. See source references in tools/prestige35/README.md.",
+        "revision": "game171-37"
+      }
+    },
+    {
+      "id": "highland-stalker-5",
+      "name": "Surefooted",
+      "description": "Ignore terrain penalties on scree and steep inclines. Requires elevations.",
+      "grants": [],
+      "abilities": [],
+      "resources": [],
+      "tags": [],
+      "senses": [],
+      "hooks": [],
+      "modifiers": [],
+      "provenance": {
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
+        "license": "Original project code. See source references in tools/prestige35/README.md.",
+        "revision": "game171-37"
+      }
+    },
+    {
+      "id": "highland-stalker-6",
+      "name": "Skirmish +2d6",
+      "description": "Two dice of precision damage.",
+      "grants": [],
+      "abilities": [],
+      "resources": [],
+      "tags": [],
+      "senses": [],
+      "hooks": [],
+      "modifiers": [],
+      "provenance": {
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
+        "license": "Original project code. See source references in tools/prestige35/README.md.",
+        "revision": "game171-37"
+      }
+    },
+    {
+      "id": "highland-stalker-7",
+      "name": "Camouflage",
+      "description": "Allows Hide checks without cover in natural terrain. Requires exploration hiding.",
+      "grants": [],
+      "abilities": [],
+      "resources": [],
+      "tags": [],
+      "senses": [],
+      "hooks": [],
+      "modifiers": [],
+      "provenance": {
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
+        "license": "Original project code. See source references in tools/prestige35/README.md.",
+        "revision": "game171-37"
+      }
+    },
+    {
+      "id": "highland-stalker-8",
+      "name": "Skirmish +2 AC",
+      "description": "The conditional defence bonus rises to two.",
+      "grants": [],
+      "abilities": [],
+      "resources": [],
+      "tags": [],
+      "senses": [],
+      "hooks": [],
+      "modifiers": [],
+      "provenance": {
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
+        "license": "Original project code. See source references in tools/prestige35/README.md.",
+        "revision": "game171-37"
+      }
+    },
+    {
+      "id": "highland-stalker-10",
+      "name": "Skirmish +3d6",
+      "description": "Three dice of precision damage.",
+      "grants": [],
+      "abilities": [],
+      "resources": [],
+      "tags": [],
+      "senses": [],
+      "hooks": [],
+      "modifiers": [],
+      "provenance": {
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
+        "license": "Original project code. See source references in tools/prestige35/README.md.",
+        "revision": "game171-37"
+      }
     }
   ],
   "feats": [
@@ -99176,6 +99534,24 @@
         "license": "Original project-authored content",
         "revision": "game129-class-signatures"
       }
+    },
+    {
+      "id": "track",
+      "name": "Track",
+      "requirements": {
+        "op": "all",
+        "args": []
+      },
+      "features": [
+        "track-sign"
+      ],
+      "repeatable": false,
+      "choice_parameters": [],
+      "provenance": {
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
+        "license": "Original project code. See source references in tools/prestige35/README.md.",
+        "revision": "game171-37"
+      }
     }
   ],
   "skills": [
@@ -99392,6 +99768,20 @@
       }
     },
     {
+      "id": "search",
+      "name": "Search",
+      "attribute": "INT",
+      "trained_only": false,
+      "max_rank": "character_level",
+      "tags": [],
+      "provenance": {
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
+        "license": "Original project code. See source references in tools/prestige35/README.md.",
+        "revision": "game171-37"
+      },
+      "modifiers": []
+    },
+    {
       "id": "geography",
       "name": "Knowledge (geography)",
       "attribute": "INT",
@@ -99399,7 +99789,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -99413,7 +99803,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -99439,7 +99829,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -99465,7 +99855,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -99491,7 +99881,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -99517,7 +99907,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -99543,7 +99933,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -99569,7 +99959,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -99583,7 +99973,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -99597,7 +99987,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -99611,7 +100001,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -99625,7 +100015,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -99639,7 +100029,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },
@@ -99653,7 +100043,7 @@
       "max_rank": "character_level",
       "tags": [],
       "provenance": {
-        "origin": "D&D 3.5 SRD prestige mechanics. Original project implementation.",
+        "origin": "D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.",
         "license": "Original project code. See source references in tools/prestige35/README.md.",
         "revision": "game171-37"
       },

@@ -7,12 +7,55 @@ func stats(u: Dictionary) -> Dictionary:
  if registry.rules_ref().get("pack_id") in ["trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"] and _attack_weapon_context.has(u.id):
   var derived := characters.derive_character(u.record,str(_attack_weapon_context[u.id]))
   if not derived.ok:push_error("Validated weapon context failed: "+RulesJson.canonical(derived.errors));return {}
-  return derived.snapshot.stats
- return super.stats(u)
+  return _stalker_defence(u,derived.snapshot.stats)
+ return _stalker_defence(u,super.stats(u))
+
+func _stalker_defence(u: Dictionary,base: Dictionary) -> Dictionary:
+ if registry.rules_ref().pack_id!="trhgd-character-v37" or not u.get("skirmishing",false):return base
+ var level := _stalker_level(u)
+ if level<4:return base
+ var modified := base.duplicate()
+ modified.defence+=2 if level>=8 else 1
+ return modified
+
+func _stalker_level(u: Dictionary) -> int:
+ if u.get("load","light") in ["medium","heavy"]:return 0
+ for id in u.record.equipment:
+  var item := registry.definition("equipment",id)
+  if item.kind=="armor" and item.proficiency in ["medium","heavy"]:return 0
+ var count := 0
+ for step in u.record.advancement_history:
+  if step.class_id=="highland-stalker":count+=1
+ return count
+
+func _skirmish(b: Dictionary,a: Dictionary,t: Dictionary,melee: bool) -> void:
+ if not a.get("skirmishing",false) or current(b).id!=a.id:return
+ var level := _stalker_level(a)
+ if level<2 or (not melee and distance(a.position,t.position)>6):return
+ var target := characters.derive_character(t.record).snapshot as Dictionary
+ for tag in ["undead","construct","ooze","plant","incorporeal","critical_immune","no_anatomy"]:
+  if target.tags.has(tag) or t.get("entity",{}).get("kind","")==tag:return
+ if target.capabilities.concealment>0 or target.capabilities.immunities.has("critical"):return
+ var dice := "3d6" if level>=10 else ("2d6" if level>=6 else "1d6")
+ # A rider on the same attack. Its weapon has already paid physical resistance.
+ var effect := {"op":"damage","damage_type":"physical","amount":{"dice":dice,"bonus":{"op":"const","value":0}}}
+ var result := effects.resolve_rules_effect(effect,a.record.runtime,t.record.runtime,{"target_id":t.id},b.rng)
+ if not result.ok:
+  _channel_error="Skirmish failed: "+RulesJson.canonical(result.errors)
+  return
+ b.rng=result.rng
+ t.record.runtime=result.target
+ b.log.append(a.name+" · Highland Stalker skirmish "+dice+". "+ability_summary(result.events))
+
 func command(source: Dictionary,input: Dictionary) -> Dictionary:
  _channel_error=""
  var result := super.command(source,input)
  if not _channel_error.is_empty():return fail(_channel_error)
+ if result.ok and registry.rules_ref().pack_id=="trhgd-character-v37" and input.kind=="move":
+  var moved: Dictionary=result.battle.units[input.actor_id]
+  if alive(moved) and _stalker_level(moved)>=2 and distance(source.units[input.actor_id].position,moved.position)>=2:
+   moved.skirmishing=true
+   result.battle=seal(result.battle)
  # A newly supported counter may defeat the currently acting character. Finish
  # that activation through the same turn authority, never leave a dead cursor.
  if result.ok and RulesMartial.enabled(registry) and result.battle.status=="active" and not alive(current(result.battle)):
@@ -107,6 +150,8 @@ func weapon_attack(b: Dictionary,a: Dictionary,t: Dictionary,reaction: bool,tech
  # accuracy miss and cannot trigger a riposte or deliver any hit rider.
  if events.is_empty():return
  var hit: bool=events[0].get("hit",false)
+ if hit and not reaction and registry.rules_ref().pack_id=="trhgd-character-v37":
+  _skirmish(b,a,t,melee)
  if hit and ability.has("channel_spell"):
   var result := RulesWaveFive.channel_effects(a.record,t.record,ability.channel_spell,b.rng,registry)
   if not result.ok:_channel_error="Channel effect unavailable: "+RulesJson.canonical(result.errors);return
@@ -152,6 +197,7 @@ func _martial_event(b: Dictionary,owner: Dictionary,other: Dictionary,event: Str
 
 func next_turn(b: Dictionary) -> void:
  super.next_turn(b)
+ if registry.rules_ref().pack_id=="trhgd-character-v37":current(b).erase("skirmishing")
  RulesMartial.start_activation(self,b)
  RulesWaveFour.maintained_activation(self,b)
  if RulesMartial.enabled(registry) and alive(current(b)):_martial_event(b,current(b),current(b),"activation_start")

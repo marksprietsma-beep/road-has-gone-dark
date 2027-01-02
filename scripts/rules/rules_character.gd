@@ -15,17 +15,17 @@ func create(identity: String, attributes: Dictionary, ancestry: String, backgrou
   record.runtime.resources=_context(attributes,{}, {},[],record,false).capacities.duplicate()
  return record
 
-# Geography uses whole ranks. A cross-class rank costs two points and
+# Published entry skills use whole ranks. A cross-class rank costs two points and
 # the cap follows the best class in the permanent advancement history.
 func _rank_cap(skill: String,level: int,classes: Dictionary,incoming: String) -> int:
- if skill!="geography":return level
+ if skill not in ["geography","listen","spot","survival"] or registry.rules_ref().pack_id!="trhgd-character-v37":return level
  if registry.definition("classes",incoming).class_skills.has(skill):return level+3
  for id in classes:
   if registry.definition("classes",id).class_skills.has(skill):return level+3
  return floori((level+3)/2.0)
 
 func _rank_price(skill: String,cls: Dictionary) -> int:
- return 2 if skill=="geography" and not cls.class_skills.has(skill) else 1
+ return 2 if registry.rules_ref().pack_id=="trhgd-character-v37" and skill in ["geography","listen","spot","survival"] and not cls.class_skills.has(skill) else 1
 
 func feat_at(level: int,class_id: String,class_level: int) -> bool:
  return registry.rule("feat_levels").has(level) or registry.rules_ref().engine_schema==3 and registry.definition("classes",class_id).bonus_feat_levels.has(class_level)
@@ -367,7 +367,7 @@ func derive_character(record: Dictionary,attack_weapon: String="") -> Dictionary
   if registry.rules_ref().engine_schema==3:
    var ancestry := registry.definition("ancestries",record.ancestry_ref)
    total.value+=int(ancestry.skill_bonuses.get(id,0))
-   if id!="geography" and int(c.skills[id])>0 and c.classes.keys().any(func(cls: String):return registry.definition("classes",cls).class_skills.has(id)):total.value+=3
+   if not (registry.rules_ref().pack_id=="trhgd-character-v37" and id in ["geography","listen","spot","survival"]) and int(c.skills[id])>0 and c.classes.keys().any(func(cls: String):return registry.definition("classes",cls).class_skills.has(id)):total.value+=3
   skills[id]={"ranks":int(c.skills[id]),"total":total.value,"usable":not definition.trained_only or int(c.skills[id])>0,"typed_modifiers":total.applied}
  var snapshot := {"schema_version":1,"rules_ref":registry.rules_ref(),"character_id":record.character_id,"build_hash":RulesJson.digest(record),"level":c.level,"class_levels":c.classes,"attributes":c.attributes,"stats":c.stats,"skills":skills,"features":c.features,"feats":c.feats,"tags":c.tags,"senses":c.senses,"abilities":c.abilities,"resource_capacities":c.capacities,"current_resources":record.runtime.resources.duplicate(true),"prepared_abilities":record.choices.prepared_abilities.duplicate(),"casting":c.casting,"runtime_statuses":record.runtime.statuses.duplicate(true),"maintained_effects":record.runtime.apparent_effects.duplicate(true),"current_hp":int(record.runtime.hp),"temporary_hp":int(record.runtime.temporary_hp),"equipment":record.equipment.duplicate(true),"typed_modifiers":c.applied_modifiers,"action_contract":{"move":1,"main":1,"shared_reaction":int(registry.rule("shared_reaction")),"reaction_refresh":"global_round_start"}}
  if int(registry.rules_ref().get("engine_schema",1))>=2:snapshot=RulesJson.string_keys(snapshot)

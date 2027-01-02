@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / 'data/rules'
 PACK = 'trhgd-character-v37'
 OLD = 'trhgd-character-v34'
-PROV = dict(origin='D&D 3.5 SRD prestige mechanics. Original project implementation.',
+PROV = dict(origin='D&D 3.5 SRD and Complete Adventurer prestige mechanics. Original project implementation.',
             license='Original project code. See source references in tools/prestige35/README.md.',
             revision='game171-37')
 def req(op, key, minimum=None):
@@ -62,7 +62,7 @@ def content():
             ['balance','climb','persuasion','animal-handling','hide','geography','listen','move-silently','profession','ride','spot','survival'],
             'Requires Endurance and eight ranks in Knowledge (geography). Choose a different terrain at each level. Planar choices open at level 6. Only implemented masteries are shown.')
     p['classes'].append(hw)
-    skill_stats={'geography':'INT','hide':'DEX','move-silently':'DEX','swim':'STR','climb':'STR',
+    skill_stats={'search':'INT','geography':'INT','hide':'DEX','move-silently':'DEX','swim':'STR','climb':'STR',
                  'spot':'WIS','listen':'WIS','balance':'DEX','ride':'DEX','profession':'WIS',
                  'concentration':'CON','jump':'STR','decipher-script':'INT','nobility':'INT'}
     for key,stat in skill_stats.items():
@@ -99,6 +99,38 @@ def content():
     for n in range(1,11):
         hw['career_choices'].append(dict(id='terrain-'+str(n),name='Terrain mastery' if n<6 else 'Terrain or planar mastery',
                                         at=n,options=ordinary if n<6 else ordinary+planar))
+    # Complete Adventurer p. 54. Only permanent precision features qualify.
+    stalker=dict(hw,id='highland-stalker')
+    entry=series(dict(op='bab',min=5),req('feat','track'),
+                 *(req('skill',s,8) for s in ('listen','spot','survival')),
+                 dict(op='any',args=[req('feature','scout-skirmish'),req('feature','rogue-sneak')]))
+    advance(stalker,'Highland Stalker',8,4,entry,
+            ['balance','climb','craft','hide','jump','geography','nature','listen','move-silently','search','spot','survival'],
+            'Requires Track, BAB +5, eight ranks each in Listen, Spot and Survival, and Skirmish or Sneak Attack. Move ten feet before attacking to gain Skirmish. Light or no armour only.')
+    stalker['proficiencies']=['light']
+    def grant(key,name,desc):
+        p['features'].append(dict(id=key,name=name,description=desc,grants=[],abilities=[],resources=[],
+                                  tags=[],senses=[],hooks=[],modifiers=[],provenance=PROV))
+    grant('track-sign','Track','Use Survival to follow tracks. The party trail system is pending.')
+    p['feats'].append(dict(id='track',name='Track',requirements=series(),features=['track-sign'],
+                           repeatable=False,choice_parameters=[],provenance=PROV))
+    for n,name,benefit in [(1,'Mountain Stride','Normal speed across scree, rubble, slopes and stairs. Requires elevations.'),
+       (2,'Skirmish +1d6','After moving ten feet, add a die on eligible own-turn hits within 30 ft.'),
+       (3,'Swift Tracker','Follow tracks at normal speed. Requires the trail system.'),
+       (4,'Skirmish +1 AC','Moving ten feet grants a competence bonus to defence until next activation.'),
+       (5,'Surefooted','Ignore terrain penalties on scree and steep inclines. Requires elevations.'),
+       (6,'Skirmish +2d6','Two dice of precision damage.'),
+       (7,'Camouflage','Allows Hide checks without cover in natural terrain. Requires exploration hiding.'),
+       (8,'Skirmish +2 AC','The conditional defence bonus rises to two.'),
+       (10,'Skirmish +3d6','Three dice of precision damage.')]:
+        key='highland-stalker-'+str(n)
+        grant(key,name,benefit)
+        stalker['features'].append(dict(at=n,id=key))
+    p['classes'].append(stalker)
+    for cid in ['scout','ranger','rogue','bard','monk','barbarian','druid']:
+        for skill in ['listen','spot']:
+            if cid=='bard' and skill=='spot':continue
+            if skill not in classes[cid]['class_skills']:classes[cid]['class_skills'].append(skill)
     return p
 
 def digest(data):

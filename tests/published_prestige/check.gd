@@ -100,6 +100,82 @@ func knight() -> void:
  check(replay.ok and replay.snapshot.casting_levels.wizard==14,"knight cold replay",replay)
  check(not eligible(saved,EK),"knight cap")
 
+func stalker() -> void:
+ var actor := blank()
+ for n in range(1,8):
+  var proposal := kernel.suggested_choice(actor,"scout","track" if n==1 else "steady-study")
+  if not check(proposal.ok,"scout",proposal):return
+  var points := 0
+  for x in proposal.choice.skill_allocations.values():points+=int(x)
+  var split := {"listen":2,"spot":2,"survival":2} if n<=4 else {}
+  var left := points-(6 if n<=4 else 0)
+  var room: Dictionary=kernel.preview_choices(actor,"scout",{"attribute_increase":proposal.choice.attribute_increase}).skill_rank_room
+  for key in ["stealth","nature","perception","athletics","craft","arcana","persuasion","insight","religion","spellcraft"]:
+   var amount := mini(left,int(room[key]))
+   if amount>0:split[key]=amount;left-=amount
+  proposal.choice.skill_allocations=split
+  var advanced := kernel.apply_advancement(actor,proposal.choice,actor.revision)
+  if not check(advanced.ok,"scout ranks "+str(n),advanced):return
+  actor=advanced.candidate
+  check(eligible(actor,"highland-stalker")==(n==7),"stalker BAB "+str(n))
+ for n in 10:
+  actor=advance(actor,"highland-stalker")
+  if actor.is_empty():return
+ var foe := blank()
+ foe.character_id="foe"
+ for n in 12:
+  foe=advance(foe,"fighter")
+  if foe.is_empty():return
+ foe.runtime.hp=kernel.derive_character(foe).snapshot.stats.HP
+ var engine := TacticalAuras.new(actor)
+ var attacker := engine.unit("witness","Scout","party",[0,0],actor,"shortblade")
+ var enemy := engine.unit("foe","Foe","enemy",[3,0],foe,"shortblade")
+ var b := {"version":1,"order":["witness","foe"],"cursor":0,"round":1,"status":"active","revision":0,"board":{"width":8,"height":6,"blocked":[]},"units":{"witness":attacker,"foe":enemy},"rng":RulesRng.initial("highland"),"budget":{"main":1,"move":1},"log":[],"commands":[]}
+ var before: int=engine.stats(attacker).defence
+ var move := {"kind":"move","actor_id":"witness","destination":[1,0],"revision":0}
+ var small := engine.command(b,move)
+ if not check(small.ok,"short move",small):return
+ check(engine.stats(small.battle.units.witness).defence==before,"no short move bonus")
+ move.destination=[2,0]
+ var moved := engine.command(b,move)
+ if not check(moved.ok,"ten feet",moved):return
+ var restored: Dictionary=RulesJson.normalize(JSON.parse_string(JSON.stringify(moved.battle)))
+ check(engine.stats(restored.units.witness).defence==before+2,"competence defence after replay")
+ var attack := {"kind":"attack","actor_id":"witness","target_id":"foe","revision":1}
+ var landed := false
+ for n in 12:
+  restored.rng=RulesRng.initial("highland-"+str(n))
+  var hit := engine.command(restored,attack)
+  if not check(hit.ok,"strike "+str(hit.get("error",""))):return
+  if str(hit.battle.log).contains("Highland Stalker skirmish 3d6"):
+   landed=true
+   var replay := engine.command(restored,attack)
+   check(replay.battle.state_hash==hit.battle.state_hash,"deterministic strike")
+   break
+ check(landed,"confirmed skirmish")
+ engine.next_turn(restored)
+ check(engine.stats(restored.units.witness).defence==before+2,"AC until own activation")
+ engine.next_turn(restored)
+ check(engine.stats(restored.units.witness).defence==before,"bonus expires")
+
+func duskblade() -> void:
+ var actor := blank()
+ for n in 10:
+  actor=advance(actor,"duskblade")
+  if actor.is_empty():return
+ check(not eligible(actor,EK),"spontaneous caster needs a known spell")
+ var sheet := kernel.derive_character(actor)
+ for aid in sheet.snapshot.abilities:
+  var spell := source.definition("abilities",aid)
+  if spell.get("casting_class")=="duskblade" and spell.get("spell_tier")==3 and not spell.has("channel_spell"):
+   actor.choices.prepared_abilities=[aid]
+   break
+ if not check(eligible(actor,EK),"known tier three duskblade",kernel.derive_character(actor)):return
+ for n in 10:
+  actor=advance(actor,EK)
+  if actor.is_empty():return
+ check(kernel.derive_character(actor).snapshot.casting_levels.duskblade==19,"pure duskblade + nine")
+
 func run() -> void:
  source=RulesRecords.new_character_registry()
  if not check(source.ready(),"load",{"errors":source.errors}):
@@ -109,6 +185,8 @@ func run() -> void:
  check(source.rules_ref().pack_id=="trhgd-character-v37","default")
  check(kernel.starting_classes().size()==32 and not kernel.starting_classes().has(HW),"32 bases")
  knight()
+ duskblade()
+ stalker()
  walk("ranger")
  walk("scout")
  var old := RulesRegistry.new()
