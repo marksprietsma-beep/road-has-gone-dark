@@ -4,22 +4,65 @@ extends TacticalCombat
 var _channel_error := ""
 var _attack_weapon_context := {}
 func stats(u: Dictionary) -> Dictionary:
- if registry.rules_ref().get("pack_id") in ["trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"] and _attack_weapon_context.has(u.id):
+ if registry.rules_ref().get("pack_id") in ["trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"] and _attack_weapon_context.has(u.id):
   var derived := characters.derive_character(u.record,str(_attack_weapon_context[u.id]))
   if not derived.ok:push_error("Validated weapon context failed: "+RulesJson.canonical(derived.errors));return {}
-  return derived.snapshot.stats
- return super.stats(u)
+  return _stalker_defence(u,derived.snapshot.stats)
+ return _stalker_defence(u,super.stats(u))
+
+func _stalker_defence(u: Dictionary,base: Dictionary) -> Dictionary:
+ if registry.rules_ref().pack_id!="trhgd-character-v37" or not u.get("skirmishing",false):return base
+ var level := _stalker_level(u)
+ if level<4:return base
+ var modified := base.duplicate()
+ modified.defence+=2 if level>=8 else 1
+ return modified
+
+func _stalker_level(u: Dictionary) -> int:
+ if u.get("load","light") in ["medium","heavy"]:return 0
+ for id in u.record.equipment:
+  var item := registry.definition("equipment",id)
+  if item.kind=="armor" and item.proficiency in ["medium","heavy"]:return 0
+ var count := 0
+ for step in u.record.advancement_history:
+  if step.class_id=="highland-stalker":count+=1
+ return count
+
+func _skirmish(b: Dictionary,a: Dictionary,t: Dictionary,melee: bool) -> void:
+ if not a.get("skirmishing",false) or current(b).id!=a.id:return
+ var level := _stalker_level(a)
+ if level<2 or (not melee and distance(a.position,t.position)>6):return
+ var target := characters.derive_character(t.record).snapshot as Dictionary
+ for tag in ["undead","construct","ooze","plant","incorporeal","critical_immune","no_anatomy"]:
+  if target.tags.has(tag) or t.get("entity",{}).get("kind","")==tag:return
+ if target.capabilities.concealment>0 or target.capabilities.immunities.has("critical"):return
+ var dice := "3d6" if level>=10 else ("2d6" if level>=6 else "1d6")
+ # A rider on the same attack. Its weapon has already paid physical resistance.
+ var effect := {"op":"damage","damage_type":"physical","amount":{"dice":dice,"bonus":{"op":"const","value":0}}}
+ var result := effects.resolve_rules_effect(effect,a.record.runtime,t.record.runtime,{"target_id":t.id},b.rng)
+ if not result.ok:
+  _channel_error="Skirmish failed: "+RulesJson.canonical(result.errors)
+  return
+ b.rng=result.rng
+ t.record.runtime=result.target
+ b.log.append(a.name+" · Highland Stalker skirmish "+dice+". "+ability_summary(result.events))
+
 func command(source: Dictionary,input: Dictionary) -> Dictionary:
  _channel_error=""
  var result := super.command(source,input)
  if not _channel_error.is_empty():return fail(_channel_error)
+ if result.ok and registry.rules_ref().pack_id=="trhgd-character-v37" and input.kind=="move":
+  var moved: Dictionary=result.battle.units[input.actor_id]
+  if alive(moved) and _stalker_level(moved)>=2 and distance(source.units[input.actor_id].position,moved.position)>=2:
+   moved.skirmishing=true
+   result.battle=seal(result.battle)
  # A newly supported counter may defeat the currently acting character. Finish
  # that activation through the same turn authority, never leave a dead cursor.
  if result.ok and RulesMartial.enabled(registry) and result.battle.status=="active" and not alive(current(result.battle)):
   next_turn(result.battle);result.battle=seal(result.battle)
  return result
 func eligible(b: Dictionary,u: Dictionary,t: Dictionary,ability: String) -> bool:
- if registry.rules_ref().pack_id in ["trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"] and ability!="attack":
+ if registry.rules_ref().pack_id in ["trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"] and ability!="attack":
   var eligible_actor := characters.derive_character(u.record)
   if not eligible_actor.ok or not RulesExpressions.evaluate_requirements(registry.definition("abilities",ability).get("requirements",{"op":"all","args":[]}),eligible_actor.context).ok:return false
  if RulesWaveFour.enabled(registry):
@@ -31,9 +74,9 @@ func eligible(b: Dictionary,u: Dictionary,t: Dictionary,ability: String) -> bool
  if RulesPsychic.parity_enabled(registry) and registry.definition("abilities",ability).has("psychic_power"):
   var derived := characters.derive_character(u.record)
   if not derived.ok or not RulesPsychic.casting_access(registry.definition("abilities",ability),derived.context,registry).ok:return false
- if registry.rules_ref().pack_id in ["trhgd-character-v23","trhgd-character-v24","trhgd-character-v25","trhgd-character-v26","trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"] and characters.derive_character(u.record).snapshot.tags.has("main_action_suppressed") and (ability=="attack" or int(registry.definition("abilities",ability).get("cost",{}).get("main",0))>0):return false
- if registry.rules_ref().pack_id in ["trhgd-character-v22","trhgd-character-v23","trhgd-character-v24","trhgd-character-v25","trhgd-character-v26","trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"] and registry.definition("abilities",ability).get("tags",[]).has("maintained_performance") and not RulesEntities.form(u.record,registry).is_empty():return false
- if registry.rules_ref().get("pack_id") in ["trhgd-character-v17","trhgd-character-v18","trhgd-character-v19","trhgd-character-v20","trhgd-character-v21","trhgd-character-v22","trhgd-character-v23","trhgd-character-v24","trhgd-character-v25","trhgd-character-v26","trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"]:
+ if registry.rules_ref().pack_id in ["trhgd-character-v23","trhgd-character-v24","trhgd-character-v25","trhgd-character-v26","trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"] and characters.derive_character(u.record).snapshot.tags.has("main_action_suppressed") and (ability=="attack" or int(registry.definition("abilities",ability).get("cost",{}).get("main",0))>0):return false
+ if registry.rules_ref().pack_id in ["trhgd-character-v22","trhgd-character-v23","trhgd-character-v24","trhgd-character-v25","trhgd-character-v26","trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"] and registry.definition("abilities",ability).get("tags",[]).has("maintained_performance") and not RulesEntities.form(u.record,registry).is_empty():return false
+ if registry.rules_ref().get("pack_id") in ["trhgd-character-v17","trhgd-character-v18","trhgd-character-v19","trhgd-character-v20","trhgd-character-v21","trhgd-character-v22","trhgd-character-v23","trhgd-character-v24","trhgd-character-v25","trhgd-character-v26","trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"]:
   var definition := registry.definition("abilities",ability)
   if definition.get("tags",[]).has("spell") and characters.derive_character(u.record).snapshot.tags.has("spell_suppressed"):return false
   # Recovery can reach a downed campaign character, never an expired summon or
@@ -68,7 +111,7 @@ func _historical_attack(b: Dictionary,a: Dictionary,t: Dictionary,reaction: bool
   else:b.log.append(a.name+" loses the channelled spell: action and slot spent; no spell effect on a missed or concealed strike.")
  else:super.weapon_attack(b,a,t,reaction,technique)
 func _delegated_attack(b: Dictionary,a: Dictionary,t: Dictionary,reaction: bool,technique: String) -> void:
- if registry.rules_ref().get("pack_id") in ["trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"]:
+ if registry.rules_ref().get("pack_id") in ["trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"]:
   # Supply only the actual immutable technique weapon to existing derivation.
   # The inherited attack still owns the roll, damage, armour and RNG. Scope by
   # actor and restore it for nested reactions; no context is persisted.
@@ -86,7 +129,7 @@ func _delegated_attack(b: Dictionary,a: Dictionary,t: Dictionary,reaction: bool,
  super.weapon_attack(b,a,t,reaction,technique)
 
 func active_weapon(u: Dictionary) -> String:
- if registry.rules_ref().get("pack_id") in ["trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"]:return RulesMartial.effective_weapon(u.record,str(u.weapon),registry)
+ if registry.rules_ref().get("pack_id") in ["trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"]:return RulesMartial.effective_weapon(u.record,str(u.weapon),registry)
  if RulesMartial.enabled(registry) and RulesEntities.form(u.record,registry).is_empty():
   for status in u.record.runtime.statuses:
    var row := registry.definition("statuses",status.id)
@@ -97,7 +140,7 @@ func weapon_attack(b: Dictionary,a: Dictionary,t: Dictionary,reaction: bool,tech
  if not RulesMartial.enabled(registry):
   _historical_attack(b,a,t,reaction,technique);return
  if not alive(a):return # A previous flurry strike may have provoked a lethal counter.
- if registry.rules_ref().pack_id in ["trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"] and _intercept_weapon(b,a,t):return
+ if registry.rules_ref().pack_id in ["trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"] and _intercept_weapon(b,a,t):return
  RulesWaveFour.project_auras(self,b)
  var ability := registry.definition("abilities",technique)
  var weapon := registry.definition("equipment",ability.get("attack_weapon",active_weapon(a)))
@@ -107,6 +150,8 @@ func weapon_attack(b: Dictionary,a: Dictionary,t: Dictionary,reaction: bool,tech
  # accuracy miss and cannot trigger a riposte or deliver any hit rider.
  if events.is_empty():return
  var hit: bool=events[0].get("hit",false)
+ if hit and not reaction and registry.rules_ref().pack_id=="trhgd-character-v37":
+  _skirmish(b,a,t,melee)
  if hit and ability.has("channel_spell"):
   var result := RulesWaveFive.channel_effects(a.record,t.record,ability.channel_spell,b.rng,registry)
   if not result.ok:_channel_error="Channel effect unavailable: "+RulesJson.canonical(result.errors);return
@@ -152,6 +197,7 @@ func _martial_event(b: Dictionary,owner: Dictionary,other: Dictionary,event: Str
 
 func next_turn(b: Dictionary) -> void:
  super.next_turn(b)
+ if registry.rules_ref().pack_id=="trhgd-character-v37":current(b).erase("skirmishing")
  RulesMartial.start_activation(self,b)
  RulesWaveFour.maintained_activation(self,b)
  if RulesMartial.enabled(registry) and alive(current(b)):_martial_event(b,current(b),current(b),"activation_start")

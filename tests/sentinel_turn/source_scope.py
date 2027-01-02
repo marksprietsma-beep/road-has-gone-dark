@@ -37,6 +37,10 @@ def verify_ui():
   spec=importlib.util.spec_from_file_location('dragon_footer_scope',ROOT/'tests/dragon_warshaper/source_scope.py');scope=importlib.util.module_from_spec(spec);spec.loader.exec_module(scope)
   assert scope.original(UI).decode('utf-8')==expected,'Released fixed33 footer remains the exact historical expectation'
   expected=scope.recipe().enable_versions(expected)
+ if (ROOT/'data/rules/trhgd-character-v37.json').exists():
+  spec=importlib.util.spec_from_file_location('published_footer',ROOT/'tools/character-content/build-published-prestige.py')
+  current=importlib.util.module_from_spec(spec);spec.loader.exec_module(current)
+  expected=current.enable_versions(expected)
  assert (ROOT/UI).read_text(encoding='utf-8')==expected,'Only exact fixed footer and audited version enablement may change'
  return dict(baseline=BASE,path=UI,sha256=hashlib.sha256((ROOT/UI).read_bytes()).hexdigest(),scope='Fixed leading-edge End/Return before utility controls and trailing spacer; distinct retreat warning and spent-turn hint. No gating, command or timing change.')
 

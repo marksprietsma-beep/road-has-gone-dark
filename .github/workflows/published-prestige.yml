@@ -1,0 +1,34 @@
+name: Published prestige campaign rules
+on:
+  push:
+    branches: [feature/game-171-published-advancement]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate manifest
+        run: python tools/character-content/validate.py
+      - name: Godot 4.6.3 Windows advancement
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP/godot.zip"
+          Invoke-WebRequest https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/Godot_v4.6.3-stable_win64.exe.zip -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne 'e39986a178d585ce7ac198fb8de6ea436366dc0cc00e594810c2e3e104c04b90') { throw 'Engine checksum mismatch' }
+          Expand-Archive $zip "$env:RUNNER_TEMP/godot"
+          $engine = "$env:RUNNER_TEMP/godot/Godot_v4.6.3-stable_win64_console.exe"
+          New-Item -ItemType File -Path docs/.gdignore -Force | Out-Null
+          & $engine --headless --editor --path . --import 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/import.log" | Out-Null
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$env:RUNNER_TEMP/import.log" -Pattern 'SCRIPT ERROR:|Parse Error:')) {
+            Get-Content "$env:RUNNER_TEMP/import.log" | Select-String 'SCRIPT ERROR:|Parse Error:' | Select-Object -First 12
+            throw 'Import failed'
+          }
+          & $engine --headless --path . --script res://tests/published_prestige/check.gd 2>&1 | Tee-Object -Variable output
+          if ($LASTEXITCODE -ne 0 -or "$output" -match 'SCRIPT ERROR|Parse Error' -or "$output" -notmatch 'PUBLISHED_PRESTIGE [1-9][0-9]+ checks, 0 failures') { throw 'Advancement proof failed' }
+      - run: python tests/dragon_warshaper/check-source.py
