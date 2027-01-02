@@ -15,6 +15,18 @@ func create(identity: String, attributes: Dictionary, ancestry: String, backgrou
   record.runtime.resources=_context(attributes,{}, {},[],record,false).capacities.duplicate()
  return record
 
+# Geography uses whole ranks. A cross-class rank costs two points and
+# the cap follows the best class in the permanent advancement history.
+func _rank_cap(skill: String,level: int,classes: Dictionary,incoming: String) -> int:
+ if skill!="geography":return level
+ if registry.definition("classes",incoming).class_skills.has(skill):return level+3
+ for id in classes:
+  if registry.definition("classes",id).class_skills.has(skill):return level+3
+ return floori((level+3)/2.0)
+
+func _rank_price(skill: String,cls: Dictionary) -> int:
+ return 2 if skill=="geography" and not cls.class_skills.has(skill) else 1
+
 func feat_at(level: int,class_id: String,class_level: int) -> bool:
  return registry.rule("feat_levels").has(level) or registry.rules_ref().engine_schema==3 and registry.definition("classes",class_id).bonus_feat_levels.has(class_level)
 
@@ -94,13 +106,16 @@ func _replay(record: Dictionary,attack_weapon: String="") -> Dictionary:
    var options_errors := RulesCareer.validate_choices(registry,step.class_id,int(classes.get(step.class_id,0))+1,step.get("specialisations"),context)
    if not options_errors.is_empty():return RulesJson.result(options_errors)
    if not step.get("bonus_feats") is Array:return RulesJson.result([RulesJson.issue("career.feats",path,"Explicit additional feat selections required")])
+  if registry.rules_ref().pack_id=="trhgd-character-v37" and step.class_id=="eldritch-knight" and not classes.has(step.class_id):
+   # validate_choices has already checked membership, feat gates and duplicates.
+   feats.append(step.specialisations["knight-feat"])
   classes[step.class_id]=int(classes.get(step.class_id,0))+1
   var points := maxi(1,int(cls.skill_points)+int(floor(float(int(attributes.INT)-10)/2.0)))
   var allocated := 0
   for skill in step.skill_allocations:
    if not ranks.has(skill) or not RulesJson.integer(step.skill_allocations[skill],0,points): return RulesJson.result([RulesJson.issue("advancement.skill",path,"Invalid skill allocation")])
-   allocated+=int(step.skill_allocations[skill]);ranks[skill]+=int(step.skill_allocations[skill])
-   if int(ranks[skill])>i+1: return RulesJson.result([RulesJson.issue("advancement.rank_cap",path,"Skill rank exceeds total level")])
+   allocated+=int(step.skill_allocations[skill])*_rank_price(skill,cls);ranks[skill]+=int(step.skill_allocations[skill])
+   if int(ranks[skill])>_rank_cap(skill,i+1,classes,step.class_id): return RulesJson.result([RulesJson.issue("advancement.rank_cap",path,"Skill rank exceeds the maximum for this class history")])
   if allocated!=points: return RulesJson.result([RulesJson.issue("advancement.skill_budget",path,"Exact skill-point allocation required",{"expected":points,"current":allocated})])
   context=_context(attributes,classes,ranks,feats,record,false)
   if not context.errors.is_empty(): return RulesJson.result(context.errors)
@@ -150,7 +165,7 @@ func _replay(record: Dictionary,attack_weapon: String="") -> Dictionary:
  for id in record.choices.prepared_abilities:
   if not id is String or not (context.abilities.has(id) or RulesEntities.enabled(registry) and not RulesEntities.form(record,registry).is_empty() and _context(attributes,classes,ranks,feats,record,false).abilities.has(id)): return RulesJson.result([RulesJson.issue("build.prepared","choices","Prepared ability is not granted")])
  if registry.rules_ref().engine_schema==3:
-  var spell_errors := RulesCoreContent.selection_errors(record,permanent_spell_context if registry.rules_ref().pack_id in ["trhgd-character-v17","trhgd-character-v18","trhgd-character-v19","trhgd-character-v20","trhgd-character-v21","trhgd-character-v22","trhgd-character-v23","trhgd-character-v24","trhgd-character-v25","trhgd-character-v26","trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"] else context,registry)
+  var spell_errors := RulesCoreContent.selection_errors(record,permanent_spell_context if registry.rules_ref().pack_id in ["trhgd-character-v17","trhgd-character-v18","trhgd-character-v19","trhgd-character-v20","trhgd-character-v21","trhgd-character-v22","trhgd-character-v23","trhgd-character-v24","trhgd-character-v25","trhgd-character-v26","trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"] else context,registry)
   if not spell_errors.is_empty():return RulesJson.result(spell_errors)
  return {"ok":true,"context":context}
 
@@ -184,6 +199,19 @@ func _context(attributes: Dictionary,classes: Dictionary,ranks: Dictionary,feats
   for tier in cls.features:
    if int(classes[id])>=int(tier.at): _feature(context,tier.id,id+":"+str(tier.at)+":"+tier.id)
  if RulesCareer.enabled(registry):
+  if registry.rules_ref().pack_id=="trhgd-character-v37":
+   if RulesCoreContent.proficiencies(classes,registry).has("martial"):
+    context.tags.append("all-martial-weapons")
+   # Freeze eligible parents at the first Knight level. A class taken
+   # afterwards must not become an alternative in an older saved choice.
+   var seen := {}
+   for prior in record.advancement_history:
+    var cid: String=prior.class_id
+    if cid=="eldritch-knight":break
+    if not classes.has(cid) or seen.has(cid):continue
+    seen[cid]=true
+    if registry.definition("classes",cid).casting_tradition=="arcane":
+     context.tags.append("knight-parent-"+cid)
   for option in RulesCareer.selections(record,classes,registry):
    for id in option.features:_feature(context,id,"choice:"+str(option.id)+":"+id)
   for id in context.casting_levels:
@@ -203,7 +231,7 @@ func _context(attributes: Dictionary,classes: Dictionary,ranks: Dictionary,feats
  if not active_form.is_empty():
   for id in active_form.attributes:context.attributes[id]+=int(active_form.attributes[id])
   _feature(context,active_form.feature_id,"form:"+active_form.id)
- if registry.rules_ref().pack_id in ["trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"]:context.casting_modifiers=RulesCareer.casting_modifiers(record,classes,context.attributes,registry)
+ if registry.rules_ref().pack_id in ["trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"]:context.casting_modifiers=RulesCareer.casting_modifiers(record,classes,context.attributes,registry)
  var physical: Dictionary=context.attributes
  var con := int(floor(float(int(attributes.CON)-10)/2.0))
  var dex := int(floor(float(int(physical.DEX)-10)/2.0))
@@ -245,7 +273,7 @@ func _context(attributes: Dictionary,classes: Dictionary,ranks: Dictionary,feats
   for m in record.runtime.modifiers:
    if m is Dictionary and modifiers.has(m.get("stat")): modifiers[m.stat].append(m)
  if RulesMartial.mobile_enabled(registry) and RulesMartial.fencing_equipment(record,registry,include_runtime):context.tags.append("fencing_ready")
- if registry.rules_ref().pack_id in ["trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"]:context.tags.append_array(RulesMartial.weapon_context_tags(record,registry,include_runtime,attack_weapon))
+ if registry.rules_ref().pack_id in ["trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"]:context.tags.append_array(RulesMartial.weapon_context_tags(record,registry,include_runtime,attack_weapon))
  var applied := {}
  for stat in RulesRegistry.STATS:
   var combined := RulesModifiers.combine(int(base.get(stat,0)),modifiers[stat],context)
@@ -255,7 +283,7 @@ func _context(attributes: Dictionary,classes: Dictionary,ranks: Dictionary,feats
  if not active_form.is_empty():
   context.abilities=context.abilities.filter(func(id: String):return not registry.definition("abilities",id).tags.has("spell") and (not RulesPsychic.enabled(registry) or not registry.definition("abilities",id).tags.has("psychic")) and (not RulesWaveFive.enabled(registry) or not registry.definition("abilities",id).tags.has("supernatural")))
   context.body_form=active_form.duplicate(true)
-  if registry.rules_ref().pack_id in ["trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"] and not context.abilities.has("revert-form"):context.abilities.append("revert-form")
+  if registry.rules_ref().pack_id in ["trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"] and not context.abilities.has("revert-form"):context.abilities.append("revert-form")
  if RulesPsychic.enabled(registry):RulesPsychic.project(context,registry,record)
  context.applied_modifiers=applied
  for key in ["features","tags","ancestry_tags","abilities","resources","senses"]: context[key].sort()
@@ -316,7 +344,7 @@ func _runtime_errors(record: Dictionary,context: Dictionary) -> Array:
 func derive_character(record: Dictionary,attack_weapon: String="") -> Dictionary:
  # Optional transient attack context never enters saved records, permanent
  # advancement requirements, normal sheets or the default snapshot hash.
- if not attack_weapon.is_empty() and (registry.rules_ref().pack_id not in ["trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"] or registry.definition("equipment",attack_weapon).get("kind")!="weapon"):return RulesJson.result([RulesJson.issue("build.attack_context","attack_weapon","A supported actual weapon is required")])
+ if not attack_weapon.is_empty() and (registry.rules_ref().pack_id not in ["trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"] or registry.definition("equipment",attack_weapon).get("kind")!="weapon"):return RulesJson.result([RulesJson.issue("build.attack_context","attack_weapon","A supported actual weapon is required")])
  if int(registry.rules_ref().get("engine_schema",1))>=2:record=RulesJson.string_keys(record)
  var replay := _replay(record,attack_weapon)
  if not replay.ok: return replay
@@ -339,7 +367,7 @@ func derive_character(record: Dictionary,attack_weapon: String="") -> Dictionary
   if registry.rules_ref().engine_schema==3:
    var ancestry := registry.definition("ancestries",record.ancestry_ref)
    total.value+=int(ancestry.skill_bonuses.get(id,0))
-   if int(c.skills[id])>0 and c.classes.keys().any(func(cls: String):return registry.definition("classes",cls).class_skills.has(id)):total.value+=3
+   if id!="geography" and int(c.skills[id])>0 and c.classes.keys().any(func(cls: String):return registry.definition("classes",cls).class_skills.has(id)):total.value+=3
   skills[id]={"ranks":int(c.skills[id]),"total":total.value,"usable":not definition.trained_only or int(c.skills[id])>0,"typed_modifiers":total.applied}
  var snapshot := {"schema_version":1,"rules_ref":registry.rules_ref(),"character_id":record.character_id,"build_hash":RulesJson.digest(record),"level":c.level,"class_levels":c.classes,"attributes":c.attributes,"stats":c.stats,"skills":skills,"features":c.features,"feats":c.feats,"tags":c.tags,"senses":c.senses,"abilities":c.abilities,"resource_capacities":c.capacities,"current_resources":record.runtime.resources.duplicate(true),"prepared_abilities":record.choices.prepared_abilities.duplicate(),"casting":c.casting,"runtime_statuses":record.runtime.statuses.duplicate(true),"maintained_effects":record.runtime.apparent_effects.duplicate(true),"current_hp":int(record.runtime.hp),"temporary_hp":int(record.runtime.temporary_hp),"equipment":record.equipment.duplicate(true),"typed_modifiers":c.applied_modifiers,"action_contract":{"move":1,"main":1,"shared_reaction":int(registry.rule("shared_reaction")),"reaction_refresh":"global_round_start"}}
  if int(registry.rules_ref().get("engine_schema",1))>=2:snapshot=RulesJson.string_keys(snapshot)
@@ -351,6 +379,14 @@ func derive_character(record: Dictionary,attack_weapon: String="") -> Dictionary
   if RulesCareer.enabled(registry):
    snapshot.specialisations=RulesCareer.selections(record,c.classes,registry).duplicate(true)
    snapshot.casting_levels=c.casting_levels.duplicate()
+  if registry.rules_ref().pack_id=="trhgd-character-v37" and c.classes.has("horizon-walker"):
+   var dark_sources := 0
+   for fid in c.features:
+    if registry.definition("features",fid).senses.has("darkvision"):dark_sources+=1
+   if registry.definition("ancestries",record.ancestry_ref).get("senses",[]).has("darkvision"):dark_sources+=1
+   snapshot.terrain_masteries=c.features.filter(func(fid: String):return fid.begins_with("mastery-"))
+   if c.features.has("mastery-underground"):snapshot.darkvision_feet=120 if dark_sources>1 else 60
+   if c.features.has("mastery-cavernous"):snapshot.tremorsense_feet=30
   snapshot=RulesJson.string_keys(snapshot)
  if RulesCapabilities.enabled(registry):snapshot.capabilities=RulesCapabilities.derive(c,record,registry,true)
  if RulesEntities.enabled(registry):
@@ -453,8 +489,10 @@ func suggested_choice(record: Dictionary,class_id: String,preferred_feat: String
   order=preferred
  if cls.casting_tradition=="arcane": order.erase("arcana");order.push_front("arcana")
  for skill in order:
-  var amount := mini(points,next-int(c.skills.get(skill,0)))
-  if amount>0: allocation[skill]=amount;points-=amount
+  var price := _rank_price(skill,cls)
+  var room := _rank_cap(skill,next,c.classes,class_id)-int(c.skills.get(skill,0))
+  var amount := mini(floori(float(points)/price),room)
+  if amount>0: allocation[skill]=amount;points-=amount*price
  if points!=0: return RulesJson.result([RulesJson.issue("advancement.skill_capacity","skills","Insufficient skill capacity")])
  var feat := preferred_feat if feat_at(next,class_id,int(c.classes.get(class_id,0))+1) else ""
  var choice := {"class_id":class_id,"skill_allocations":allocation,"feat_id":feat,"attribute_increase":attribute}
@@ -496,10 +534,10 @@ func preview_choices(record: Dictionary,class_id: String,draft: Dictionary = {})
  var caps := {};var allocation: Variant=draft.get("skill_allocations",{})
  if not allocation is Dictionary: return RulesJson.result([RulesJson.issue("advancement.skill","draft","Skill allocations must be a dictionary")])
  var spent := 0
- for id in ranks: caps[id]=level-int(ranks[id])
+ for id in ranks: caps[id]=_rank_cap(id,level,valid.context.classes,class_id)-int(ranks[id])
  for id in allocation:
   if not caps.has(id) or not RulesJson.integer(allocation[id],0,int(caps.get(id,0))): return RulesJson.result([RulesJson.issue("advancement.skill","draft","Skill/rank allocation exceeds legal limit")])
-  ranks[id]+=int(allocation[id]);spent+=int(allocation[id])
+  ranks[id]+=int(allocation[id]);spent+=int(allocation[id])*_rank_price(id,cls)
  if spent>points: return RulesJson.result([RulesJson.issue("advancement.skill_budget","draft","Skill-point budget exceeded")])
  var classes: Dictionary=valid.context.classes.duplicate(true)
  classes[class_id]=int(classes.get(class_id,0))+1

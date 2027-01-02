@@ -281,7 +281,10 @@ Features: %s"%[cls.get("name",class_id),int(cls.get("hp_per_level",0)),int(cls.g
   class_detail.text="%s · d%d · %d skill points + INT · levels 1–%d\nFull mechanics, prerequisites and features: Progression tab"%[cls.name,int(cls.hit_die),int(cls.skill_points),int(cls.max_level)]
  var options := kernel.preview_choices(current,class_id,skill_draft())
  if options.ok:
-  budget.text="%d points remaining / %d this level. Ranks cannot exceed total level."%[options.skill_points_remaining,options.skill_points]
+  budget.text="%d points remaining / %d this level."%[options.skill_points_remaining,options.skill_points]
+  if source.rules_ref().pack_id=="trhgd-character-v37":
+   budget.text+=" Geography costs %d point(s) per rank."%(1 if cls.class_skills.has("geography") else 2)
+  else:budget.text+=" Ranks cannot exceed total level."
   for id in skill_pickers:
    skill_pickers[id].max_value=options.skill_rank_room[id];skill_pickers[id].set_value_no_signal(float(allocation.get(id,0)))
   if advance:increase_picker.visible=not options.attribute_options.is_empty()

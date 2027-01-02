@@ -2,7 +2,7 @@ class_name RulesCareer
 extends RefCounted
 ## Ordered, durable player choices. No runtime grants qualify historical entry.
 static func enabled(source: RulesRegistry) -> bool:
- return source.rules_ref().get("pack_id")in ["trhgd-character-v7","trhgd-character-v8","trhgd-character-v9","trhgd-character-v10","trhgd-character-v11","trhgd-character-v12","trhgd-character-v13","trhgd-character-v14","trhgd-character-v15","trhgd-character-v16","trhgd-character-v17","trhgd-character-v18","trhgd-character-v19","trhgd-character-v20","trhgd-character-v21","trhgd-character-v22","trhgd-character-v23","trhgd-character-v24","trhgd-character-v25","trhgd-character-v26","trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34"]
+ return source.rules_ref().get("pack_id")in ["trhgd-character-v7","trhgd-character-v8","trhgd-character-v9","trhgd-character-v10","trhgd-character-v11","trhgd-character-v12","trhgd-character-v13","trhgd-character-v14","trhgd-character-v15","trhgd-character-v16","trhgd-character-v17","trhgd-character-v18","trhgd-character-v19","trhgd-character-v20","trhgd-character-v21","trhgd-character-v22","trhgd-character-v23","trhgd-character-v24","trhgd-character-v25","trhgd-character-v26","trhgd-character-v27","trhgd-character-v28","trhgd-character-v29","trhgd-character-v30","trhgd-character-v31","trhgd-character-v32","trhgd-character-v33","trhgd-character-v34","trhgd-character-v37"]
 static func groups(source: RulesRegistry,cls: String,level: int) -> Array:
  return source.definition("classes",cls).get("career_choices",[]).filter(func(row: Dictionary):return int(row.at)==level)
 static func feat_count(source: RulesRegistry,level: int,cls: String,class_level: int) -> int:
@@ -53,6 +53,11 @@ static func casting_levels(record: Dictionary,classes: Dictionary,source: RulesR
  var levels := classes.duplicate()
  for option in selections(record,classes,source):
   if option.has("advance_casting"):
+   # In the published progression each choice is a single advance, not a
+   # standing instruction to apply every prestige level to the same parent.
+   if source.rules_ref().pack_id=="trhgd-character-v37" and option.progression_class=="eldritch-knight":
+    levels[option.advance_casting]=int(levels.get(option.advance_casting,0))+1
+    continue
    var target: String=option.advance_casting
    levels[target]=int(levels.get(target,0))+int(floor(float(classes.get(option.progression_class,0))/float(option.get("advance_ratio",1))))
  return levels
@@ -107,6 +112,7 @@ static func requirement_text(node: Dictionary,source: RulesRegistry) -> String:
  if op=="not":return "Excludes "+requirement_text(node.arg,source)
  var category: String={"class_level":"classes","skill":"skills","feat":"feats","feature":"features","resource":"resources"}.get(op,"")
  var label: String=str(source.definition(category,str(node.get("id",""))).get("name",str(node.get("id",op)).replace("_"," ").replace("-"," ").capitalize())) if not category.is_empty() else str(node.get("id",op)).replace("_"," ").capitalize()
+ if op=="tag" and node.id=="all-martial-weapons":label="Proficiency with all martial weapons"
  if op=="bab":label="BAB"
  if op=="level":label="Total level"
  if op=="class_level":label+=" class level"
