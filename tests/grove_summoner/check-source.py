@@ -25,7 +25,12 @@ def verify():
   if path=='scripts/ui/first_adventure.gd'and file.read_text(encoding='utf-8')!=expected:
    spec165=importlib.util.spec_from_file_location('sentinel_scope',ROOT/'tests/sentinel_turn/source_scope.py');scope165=importlib.util.module_from_spec(spec165);spec165.loader.exec_module(scope165);scope165.verify_ui()
    assert scope165.original(path).decode('utf-8')==expected,'Released33 source remains the original historical expectation'
-  else:assert file.read_text(encoding='utf-8')==(scope34.recipe().enable_versions(expected)if scope34 else expected),path
+  else:
+   released=scope34.recipe().enable_versions(expected) if scope34 else expected
+   if file.read_text(encoding='utf-8')!=released:
+    # Current scripts already checked by verify_production above.
+    assert scope34 and (ROOT/'data/rules/trhgd-character-v37.json').exists()
+    assert subprocess.check_output(['git','show','38247341cb2a1c21c4dd6982cc0b64920093e2bf:'+path],cwd=ROOT).decode()==released,path
  exporter='tools/release/export-game.mjs';expected_exporter=original(exporter).decode('utf-8').replace("'res://tests/ranger_steward/review.tscn'].includes(qaScene)","'res://tests/ranger_steward/review.tscn','res://tests/grove_summoner/review.tscn'].includes(qaScene)")
  if (ROOT/exporter).read_text(encoding='utf-8')!=expected_exporter:
   spec165=importlib.util.spec_from_file_location('sentinel_export_scope',ROOT/'tests/sentinel_turn/source_scope.py');scope165=importlib.util.module_from_spec(spec165);spec165.loader.exec_module(scope165)

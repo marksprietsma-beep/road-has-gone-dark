@@ -13,7 +13,7 @@ func check(valid: bool, label: String, result: Dictionary={}) -> bool:
  checks+=1
  if not valid:
   failures+=1
-  printerr("FAILED ",label," ",JSON.stringify(result.get("errors",[])).left(1000))
+  printerr("FAILED ",label," ",JSON.stringify(result.get("errors",result.get("error",[]))).left(1000))
  return valid
 
 func blank() -> Dictionary:
@@ -107,8 +107,9 @@ func stalker() -> void:
   if not check(proposal.ok,"scout",proposal):return
   var points := 0
   for x in proposal.choice.skill_allocations.values():points+=int(x)
-  var split := {"listen":2,"spot":2,"survival":2} if n<=4 else {}
-  var left := points-(6 if n<=4 else 0)
+  var training := 2 if n<=3 else (1 if n<=5 else 0)
+  var split := {"listen":training,"spot":training,"survival":training}
+  var left := points-3*training
   var room: Dictionary=kernel.preview_choices(actor,"scout",{"attribute_increase":proposal.choice.attribute_increase}).skill_rank_room
   for key in ["stealth","nature","perception","athletics","craft","arcana","persuasion","insight","religion","spellcraft"]:
    var amount := mini(left,int(room[key]))
@@ -127,6 +128,7 @@ func stalker() -> void:
   foe=advance(foe,"fighter")
   if foe.is_empty():return
  foe.runtime.hp=kernel.derive_character(foe).snapshot.stats.HP
+ actor.runtime.hp=kernel.derive_character(actor).snapshot.stats.HP
  var engine := TacticalAuras.new(actor)
  var attacker := engine.unit("witness","Scout","party",[0,0],actor,"shortblade")
  var enemy := engine.unit("foe","Foe","enemy",[3,0],foe,"shortblade")
